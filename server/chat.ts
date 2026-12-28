@@ -11,7 +11,7 @@ export interface ChatContext {
   userDiscipline: string;
 }
 
-const GRANT_SUMMARY = `CanGrants lists 48 Canadian and international arts grants including Telefilm Talent to Watch, Canada Council Explore and Create, TAC Media Artists, CMF, Sundance, TIFF Talent Lab, Berlinale Talents, and Ontario Creates programs.`;
+const GRANT_SUMMARY = `CanGrants lists verified Canadian and international arts grants, including Canada Council, Toronto Arts Council, Telefilm, provincial arts councils, and Ontario Arts Council programs.`;
 
 function fallbackReply(
   messages: ChatMessage[],
