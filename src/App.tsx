@@ -1,13 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import canGrantsLogo from "../assets/logo.svg";
 import { GRANTS, type Grant } from "./data/grants";
-
-const CA_PROVINCES = [
-  "Alberta","British Columbia","Manitoba","New Brunswick",
-  "Newfoundland and Labrador","Northwest Territories","Nova Scotia",
-  "Nunavut","Ontario","Prince Edward Island","Quebec",
-  "Saskatchewan","Yukon"
-];
+import { CA_PROVINCES, isInternationalGrant, matchesLocationFilter } from "./lib/grantLocation";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const today = new Date();
@@ -28,10 +22,10 @@ const formatCatalogDate = (value: string) => {
   if (value === "Rolling" || !ISO_DATE.test(value)) return value;
   return new Date(value).toLocaleDateString("en-CA", { month:"long", day:"numeric", year:"numeric" });
 };
-const isInternational = (location: string) => location === "International";
+const isInternational = (location: string) => isInternationalGrant({ location });
 const ALL_DISCIPLINES = [...new Set(GRANTS.flatMap(g => g.discipline))].sort();
 const ALL_TAGS = [...new Set(GRANTS.flatMap(g => g.tags))].sort();
-const ALL_LOCATIONS = [...new Set(GRANTS.map(g => g.location).filter(Boolean))].sort();
+const LOCATION_OPTIONS = ["Canada", "International"];
 const validatePostal = (v: string) => /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/.test(v.trim());
 
 interface UserInfo {
@@ -251,7 +245,7 @@ function LandingPage({ onAuth }: { onAuth: (user: UserInfo) => void }) {
                 <div>{inp("city","City")}</div>
                 <div>{inp("postal","Postal Code")}<div style={{ fontSize:11, color:"#555", marginTop:2 }}>Format: A1A 1A1</div></div>
               </div>
-              {inp("province","Province / Territory","text", CA_PROVINCES)}
+              {inp("province","Province / Territory","text", [...CA_PROVINCES])}
 
               <div style={{ fontSize:11, fontWeight:700, color:"#C8A84B", letterSpacing:"2px", textTransform:"uppercase", margin:"20px 0 14px", paddingBottom:8, borderBottom:"1px solid rgba(200,168,75,0.15)" }}>Your Practice</div>
               {inp("discipline","Primary Discipline","text", ["Film","Documentary","Animation","Television","Digital Media","Visual Arts","Music","Writing","Interdisciplinary","Other"])}
@@ -291,7 +285,7 @@ function LandingPage({ onAuth }: { onAuth: (user: UserInfo) => void }) {
 function Dashboard({ user, onLogout }: { user: UserInfo; onLogout: () => void }) {
   const [activeTab, setActiveTab] = useState("discover");
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState({ discipline:"", location:"", tag:"", deadline:"" });
+  const [filters, setFilters] = useState({ discipline:"", location:"", province:"", tag:"", deadline:"" });
   const [saved, setSaved] = useState(() => {
     try {
       const ids = JSON.parse(localStorage.getItem("cg_saved") || "[1,7,23]");
@@ -326,7 +320,7 @@ function Dashboard({ user, onLogout }: { user: UserInfo; onLogout: () => void })
     const q = search.toLowerCase();
     const matchSearch = !q || g.name.toLowerCase().includes(q) || g.org.toLowerCase().includes(q) || g.discipline.some(d=>d.toLowerCase().includes(q)) || g.tags.some(t=>t.toLowerCase().includes(q));
     const matchDisc = !filters.discipline || g.discipline.includes(filters.discipline);
-    const matchLoc = !filters.location || g.location === filters.location;
+    const matchLoc = matchesLocationFilter(g, filters.location, filters.province);
     const matchTag = !filters.tag || g.tags.includes(filters.tag);
     const matchDead = !filters.deadline || (() => {
       if (filters.deadline==="rolling") return g.close==="Rolling";
@@ -410,13 +404,28 @@ function Dashboard({ user, onLogout }: { user: UserInfo; onLogout: () => void })
             <div style={{ background:"#fff", borderRadius:14, padding:20, marginBottom:24, boxShadow:"0 2px 12px rgba(0,0,0,0.06)", border:"1px solid #E8E0D0" }}>
               <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search grants, organizations, disciplines, tags..." style={{ width:"100%", padding:"12px 16px", borderRadius:8, border:"1.5px solid #D5CBB8", fontSize:14, fontFamily:"'DM Sans',sans-serif", background:"#FAFAF7", outline:"none", boxSizing:"border-box", marginBottom:14, color:"#1A1208" }}/>
               <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
-                {[{key:"discipline",label:"Discipline",opts:ALL_DISCIPLINES},{key:"location",label:"Location",opts:ALL_LOCATIONS},{key:"deadline",label:"Deadline",opts:[["urgent","Urgent (≤14 days)"],["month","This Month"],["rolling","Rolling"]]},{key:"tag",label:"For…",opts:ALL_TAGS}].map(({key,label,opts})=>(
-                  <select key={key} value={filters[key as keyof typeof filters]} onChange={e=>setFilters(p=>({...p,[key]:e.target.value}))} style={{ padding:"8px 12px", borderRadius:8, border:"1.5px solid #D5CBB8", fontSize:13, background:"#fff", fontFamily:"'DM Sans',sans-serif", color:"#1A1208", cursor:"pointer" }}>
-                    <option value="">{label}: All</option>
-                    {opts.map(o=>Array.isArray(o)?<option key={o[0]} value={o[0]}>{o[1]}</option>:<option key={o} value={o}>{o}</option>)}
-                  </select>
+                {[{key:"discipline",label:"Discipline",opts:ALL_DISCIPLINES},{key:"location",label:"Location",opts:LOCATION_OPTIONS},{key:"deadline",label:"Deadline",opts:[["urgent","Urgent (≤14 days)"],["month","This Month"],["rolling","Rolling"]]},{key:"tag",label:"For…",opts:ALL_TAGS}].map(({key,label,opts})=>(
+                  <span key={key} style={{ display:"contents" }}>
+                    <select value={filters[key as keyof typeof filters]} onChange={e=>{
+                      const value = e.target.value;
+                      setFilters(p=>({
+                        ...p,
+                        [key]: value,
+                        ...(key === "location" && value !== "Canada" ? { province: "" } : {}),
+                      }));
+                    }} style={{ padding:"8px 12px", borderRadius:8, border:"1.5px solid #D5CBB8", fontSize:13, background:"#fff", fontFamily:"'DM Sans',sans-serif", color:"#1A1208", cursor:"pointer" }}>
+                      <option value="">{label}: All</option>
+                      {opts.map(o=>Array.isArray(o)?<option key={o[0]} value={o[0]}>{o[1]}</option>:<option key={o} value={o}>{o}</option>)}
+                    </select>
+                    {key === "location" && filters.location === "Canada" && (
+                      <select value={filters.province} onChange={e=>setFilters(p=>({...p,province:e.target.value}))} style={{ padding:"8px 12px", borderRadius:8, border:"1.5px solid #D5CBB8", fontSize:13, background:"#fff", fontFamily:"'DM Sans',sans-serif", color:"#1A1208", cursor:"pointer" }}>
+                        <option value="">Province: All</option>
+                        {CA_PROVINCES.map(province => <option key={province} value={province}>{province}</option>)}
+                      </select>
+                    )}
+                  </span>
                 ))}
-                {(search||Object.values(filters).some(Boolean))&&<button onClick={()=>{setSearch("");setFilters({discipline:"",location:"",tag:"",deadline:""}); }} style={{ padding:"8px 14px", borderRadius:8, border:"1px solid #E0D5C5", background:"transparent", fontSize:13, cursor:"pointer", color:"#888", fontFamily:"'DM Sans',sans-serif" }}>Clear all</button>}
+                {(search||Object.values(filters).some(Boolean))&&<button onClick={()=>{setSearch("");setFilters({discipline:"",location:"",province:"",tag:"",deadline:""}); }} style={{ padding:"8px 14px", borderRadius:8, border:"1px solid #E0D5C5", background:"transparent", fontSize:13, cursor:"pointer", color:"#888", fontFamily:"'DM Sans',sans-serif" }}>Clear all</button>}
               </div>
             </div>
             <p style={{ fontSize:13, color:"#888", marginBottom:16 }}>Showing {filtered.length} of {GRANTS.length} grants</p>
