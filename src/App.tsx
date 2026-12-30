@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo, type FormEvent, type MouseEvent } from "react";
-import { CA_PROVINCES, GRANTS as FALLBACK_GRANTS, getDeadlineStatus, validatePostal, type Grant } from "@/data/grants";
+import { CA_PROVINCES, GRANTS as FALLBACK_GRANTS, getDeadlineStatus, grantMatchesLocation, locationFilterOptions, validatePostal, type Grant } from "@/data/grants";
 import { fetchGrants, type GrantsSource } from "@/lib/grants-api";
 import {
   authErrorMessage,
@@ -1112,6 +1112,7 @@ function LandingPage({ onAuth }: { onAuth: (user: UserInfo) => void }) {
 function Dashboard({ user, onLogout, grants, grantsSource }: { user: UserInfo; onLogout: () => void; grants: Grant[]; grantsSource: GrantsSource }) {
   const allDisciplines = useMemo(() => [...new Set(grants.flatMap(g => g.discipline))].sort(), [grants]);
   const allTags = useMemo(() => [...new Set(grants.flatMap(g => g.tags))].sort(), [grants]);
+  const allLocations = useMemo(() => locationFilterOptions(grants.map(g => g.location)), [grants]);
   const [activeTab, setActiveTab] = useState<DashboardTabId>(() => getDashboardTabForPath());
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({ discipline:"", location:"", tag:"", deadline:"" });
@@ -1167,7 +1168,7 @@ function Dashboard({ user, onLogout, grants, grantsSource }: { user: UserInfo; o
   const filtered = grants.filter(g => {
     const matchSearch = matchesGrantSearch(g, search);
     const matchDisc = !filters.discipline || matchesNormalizedListValue(filters.discipline, g.discipline);
-    const matchLoc = !filters.location || g.location === filters.location;
+    const matchLoc = grantMatchesLocation(g.location, filters.location);
     const matchTag = !filters.tag || matchesNormalizedListValue(filters.tag, g.tags);
     const matchDead = !filters.deadline || (() => {
       if (filters.deadline==="rolling") return g.close==="Rolling";
@@ -1319,7 +1320,7 @@ function Dashboard({ user, onLogout, grants, grantsSource }: { user: UserInfo; o
             <div style={{ background:"#fff", borderRadius:16, padding:24, marginBottom:26, boxShadow:"0 2px 14px rgba(0,0,0,0.07)", border:"1px solid #E8E0D0" }}>
               <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search grants, organizations, disciplines, tags..." style={{ width:"100%", padding:"17px 20px", borderRadius:10, border:"1.5px solid #D5CBB8", fontSize:18, fontFamily:"'DM Sans',sans-serif", background:"#FAFAF7", outline:"none", boxSizing:"border-box", marginBottom:16, color:"#1A1208" }}/>
               <div style={{ display:"flex", gap:10, flexWrap:"wrap" }}>
-                {[{key:"discipline",label:"Discipline",opts:allDisciplines},{key:"location",label:"Location",opts:[...new Set(grants.map(g=>g.location).filter(Boolean))].sort()},{key:"deadline",label:"Deadline",opts:[["urgent","Urgent (≤14 days)"],["month","This Month"],["rolling","Rolling"]]},{key:"tag",label:"For…",opts:allTags}].map(({key,label,opts})=>(
+                {[{key:"discipline",label:"Discipline",opts:allDisciplines},{key:"location",label:"Location",opts:allLocations},{key:"deadline",label:"Deadline",opts:[["urgent","Urgent (≤14 days)"],["month","This Month"],["rolling","Rolling"]]},{key:"tag",label:"For…",opts:allTags}].map(({key,label,opts})=>(
                   <select key={key} value={filters[key as keyof typeof filters]} onChange={e=>setFilters(p=>({...p,[key]:e.target.value}))} style={{ padding:"12px 16px", minHeight:48, borderRadius:9, border:"1.5px solid #D5CBB8", fontSize:16, background:"#fff", fontFamily:"'DM Sans',sans-serif", color:"#1A1208", cursor:"pointer", fontWeight:700 }}>
                     <option value="">{label}: All</option>
                     {opts.map(o=>Array.isArray(o)?<option key={o[0]} value={o[0]}>{o[1]}</option>:<option key={o} value={o}>{o}</option>)}
