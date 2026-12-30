@@ -199,6 +199,51 @@ export const CA_PROVINCES = [
   "Saskatchewan","Yukon"
 ];
 
+const CITY_TO_PROVINCE: Record<string, string> = {
+  Toronto: "Ontario",
+  Edmonton: "Alberta",
+  Calgary: "Alberta",
+  Vancouver: "British Columbia",
+  Montreal: "Quebec",
+  Montréal: "Quebec",
+  Winnipeg: "Manitoba",
+  Halifax: "Nova Scotia",
+};
+
+export function normalizeGrantLocation(location: string): string {
+  const value = location.trim();
+  if (!value) return "";
+  if (/^international$/i.test(value)) return "International";
+  if (/^canada$/i.test(value)) return "Canada";
+  if (CA_PROVINCES.includes(value)) return value;
+  if (CITY_TO_PROVINCE[value]) return CITY_TO_PROVINCE[value];
+
+  const parts = value.split(",").map(part => part.trim()).filter(Boolean);
+  const maybeProvince = parts[parts.length - 1];
+  if (maybeProvince && CA_PROVINCES.includes(maybeProvince)) return maybeProvince;
+  if (parts[0] && CITY_TO_PROVINCE[parts[0]]) return CITY_TO_PROVINCE[parts[0]];
+  return value;
+}
+
+export function grantMatchesLocation(location: string, filter: string): boolean {
+  if (!filter) return true;
+  return normalizeGrantLocation(location) === filter;
+}
+
+export function locationFilterOptions(locations: string[]): string[] {
+  const present = new Set(locations.map(normalizeGrantLocation).filter(Boolean));
+  const extras = [...present]
+    .filter(location => location !== "Canada" && location !== "International" && !CA_PROVINCES.includes(location))
+    .sort((a, b) => a.localeCompare(b));
+
+  return [
+    ...(present.has("Canada") ? ["Canada"] : []),
+    ...CA_PROVINCES,
+    ...extras,
+    ...(present.has("International") ? ["International"] : []),
+  ];
+}
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const today = new Date();
 export const getDeadlineStatus = (close: string) => {
