@@ -191,3 +191,28 @@ export const GRANTS: Grant[] = [
   { id:652, name:"TFL Co-Production Fund 2027", org:"Torino Film Lab", open:"", close:"February 8, 2027.", url:"https://www.torinofilmlab.it/labs/tfl-co-production-fund", discipline:[], location:"International", amount:"€50,000 production grant, plus tailored consultancies.", tags:[], eligibility:"Co-productions between European producers and international co-producers. Fiction, creative documentaries and animation projects over 60 minutes, in advanced development.", description:"Supports co-productions between European producers and international co-producers in advanced development, combining production funding with tailored consultancies." },
   { id:653, name:"Share and Connect: Indigenous Community Arts", org:"SK Arts", open:"", close:"January 7, 2027.", url:"https://sk-arts.ca/share-and-connect-indigenous-community-arts/", discipline:[], location:"", amount:"", tags:[], eligibility:"", description:"Supports Indigenous communities in controlling and developing their own arts and culture.\n\nLater deadline: June 7, 2027. Official page states the recurring date without a year; 2027 is recorded per user decision. Replacement for catalog record 18 per user decision." },
 ];
+
+export const CA_PROVINCES = [
+  "Alberta","British Columbia","Manitoba","New Brunswick",
+  "Newfoundland and Labrador","Northwest Territories","Nova Scotia",
+  "Nunavut","Ontario","Prince Edward Island","Quebec",
+  "Saskatchewan","Yukon"
+];
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const today = new Date();
+export const getDeadlineStatus = (close: string) => {
+  if (!close || close === "Rolling") return { label: close || "Rolling", color: "#5A9E6A", days: Infinity };
+  if (!ISO_DATE.test(close)) {
+    const closed = /closed/i.test(close);
+    return { label: close, color: closed ? "#999" : "#5A6B5A", days: Infinity };
+  }
+  const d = new Date(close), diff = Math.ceil((d.getTime() - today.getTime()) / 86400000);
+  if (diff < 0) return { label: "Closed", color: "#999", days: diff };
+  if (diff <= 14) return { label: `${diff}d left`, color: "#C0392B", days: diff };
+  if (diff <= 45) return { label: `${diff}d left`, color: "#E67E22", days: diff };
+  return { label: `${diff}d left`, color: "#27AE60", days: diff };
+};
+export const ALL_DISCIPLINES = [...new Set(GRANTS.flatMap(g => g.discipline))].sort();
+export const ALL_TAGS = [...new Set(GRANTS.flatMap(g => g.tags))].sort();
+export const validatePostal = (v: string) => /^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/.test(v.trim());
