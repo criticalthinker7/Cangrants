@@ -1,31 +1,31 @@
-import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
-import path from 'path';
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import path from "path";
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, '.', '');
-  return {
-    plugins: [react(), tailwindcss()],
-    define: {
-      'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
+const appBase =
+  process.env.VITE_BASE_PATH || (process.env.VERCEL ? "/" : "/cangrants/");
+
+export default defineConfig({
+  base: appBase,
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: {
+      "@": path.resolve(import.meta.dirname, "src"),
+      "@assets": path.resolve(import.meta.dirname, "public"),
     },
-    resolve: {
-      alias: {
-        '@': path.resolve(__dirname, 'src'),
-        '@assets': path.resolve(__dirname, 'assets'),
-      },
-    },
-    server: {
-      host: '0.0.0.0',
-      port: 3000,
-      proxy: {
-        '/api': {
-          target: 'http://localhost:3001',
-          changeOrigin: true,
-        },
-      },
-      hmr: process.env.DISABLE_HMR !== 'true',
-    },
-  };
+    dedupe: ["react", "react-dom"],
+  },
+  server: {
+    port: 5173,
+    host: "0.0.0.0",
+  },
+  preview: {
+    port: 4173,
+    host: "0.0.0.0",
+  },
+  build: {
+    outDir: "dist",
+    emptyOutDir: true,
+  },
 });

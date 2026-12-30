@@ -1,33 +1,50 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
-
 # CanGrants
 
-AI-powered grant discovery and tracking for Canadian artists and producers — built by BetterHalf Films.
+AI-powered grant discovery and management for Canadian artists and producers. Built by BetterHalf Labs.
 
-Live demo: https://cangrants-betterhalf.vercel.app/
-
-## Run locally
-
-**Prerequisites:** Node.js 20+
-
-1. Install dependencies: `npm install`
-2. Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (optional — without it, the assistant uses built-in guidance)
-3. Start the app: `npm run dev`
-4. Open http://localhost:3000
+This is the single source repository for CanGrants and [canadianartgrants.com](https://www.canadianartgrants.com/).
 
 **Demo login:** `demo@betterhalffilms.com` / `demo123`
 
+## Live site
+
+| Surface | URL |
+| --- | --- |
+| Production domain | https://www.canadianartgrants.com/ |
+| Vercel project | `cangrants-betterhalf` |
+| Vercel URL | https://cangrants-betterhalf.vercel.app/ |
+
+The live catalog is stored in Supabase (`public.grants`). The app loads active grants from Supabase and falls back to `src/data/grants.ts` if Supabase is unavailable.
+
+## Stack
+
+React 18, TypeScript, Vite 5, Tailwind CSS v4, Radix UI primitives, wouter for routing, TanStack Query for data, framer-motion for animation, Supabase for auth and catalog data.
+
+## Getting started
+
+```
+npm install
+cp .env.example .env
+npm run dev
+```
+
+The app runs at http://localhost:5173. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to load the live catalog.
+
 ## Scripts
 
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Vite frontend + API server (ports 3000 + 3001) |
-| `npm run build` | Production build to `dist/` |
-| `npm run start` | Serve `dist/` and `/api/chat` on port 3001 |
-| `npm run preview` | Build then start production server |
+- `npm run dev` — Vite dev server (UI only; APIs need `vercel dev`)
+- `npm run build` — production build to `dist/`
+- `npm run preview` — serve the built app locally
+- `npm run typecheck` — TypeScript check without emit
 
-## Deploy
+## Catalog updates
 
-See [DEPLOYMENT.md](DEPLOYMENT.md). Static hosting works for the UI; host the Node server (or a serverless function) for AI chat.
+1. Update `public.grants` in Supabase, or add a SQL file under `supabase/migrations/`.
+2. Keep `src/data/grants.ts` in sync so the fallback catalog matches the live site.
+3. Deploy from this repository through the Vercel project `cangrants-betterhalf`.
+
+See [docs/VERCEL-DEPLOY.md](docs/VERCEL-DEPLOY.md) and [supabase/README.md](supabase/README.md).
+
+## License
+
+Proprietary. (c) BetterHalf Films Ltd.
